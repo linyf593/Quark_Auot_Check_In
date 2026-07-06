@@ -36,6 +36,25 @@ class Quark:
         :param user_data: 用户信息，用于后续的请求
         '''
         self.param = user_data
+        self.is_iphone = 'kps_wg' in user_data
+
+    def _build_auth_params(self):
+        if self.is_iphone:
+            return {
+                "pr": "ucpro",
+                "fr": "iphone",
+                "kps_wg": self.param.get('kps_wg'),
+                "sign_wg": self.param.get('sign_wg'),
+                "vcode": self.param.get('vcode')
+            }
+        else:
+            return {
+                "pr": "ucpro",
+                "fr": "android",
+                "kps": self.param.get('kps'),
+                "sign": self.param.get('sign'),
+                "vcode": self.param.get('vcode')
+            }
 
     def convert_bytes(self, b):
         '''
@@ -56,13 +75,7 @@ class Quark:
         :return: 返回一个字典，包含用户当前的签到信息
         '''
         url = "https://drive-m.quark.cn/1/clouddrive/capacity/growth/info"
-        querystring = {
-            "pr": "ucpro",
-            "fr": "android",
-            "kps": self.param.get('kps'),
-            "sign": self.param.get('sign'),
-            "vcode": self.param.get('vcode')
-        }
+        querystring = self._build_auth_params()
         response = requests.get(url=url, params=querystring).json()
         #print(response)
         if response.get("data"):
@@ -76,13 +89,7 @@ class Quark:
         :return: 返回一个字典，包含用户当前的签到信息
         '''
         url = "https://drive-m.quark.cn/1/clouddrive/capacity/growth/sign"
-        querystring = {
-            "pr": "ucpro",
-            "fr": "android",
-            "kps": self.param.get('kps'),
-            "sign": self.param.get('sign'),
-            "vcode": self.param.get('vcode')
-        }
+        querystring = self._build_auth_params()
         data = {"sign_cyclic": True}
         response = requests.post(url=url, json=data, params=querystring).json()
         #print(response)
@@ -96,9 +103,10 @@ class Quark:
         查询抽奖余额
         '''
         url = "https://coral2.quark.cn/currency/v1/queryBalance"
+        kps_key = 'kps_wg' if self.is_iphone else 'kps'
         querystring = {
             "moduleCode": "1f3563d38896438db994f118d4ff53cb",
-            "kps": self.param.get('kps'),
+            kps_key: self.param.get(kps_key),
         }
         response = requests.get(url=url, params=querystring).json()
         # print(response)
@@ -187,3 +195,4 @@ if __name__ == "__main__":
     print("----------夸克网盘开始签到----------")
     main()
     print("----------夸克网盘签到完毕----------")
+
