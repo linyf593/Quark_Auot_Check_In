@@ -5,9 +5,28 @@ import requests
 
 cookie_list = os.getenv("COOKIE_QUARK").split('\n|&&')
 
-# 替代 notify 功能
+
+def send_wechat_work(title, message):
+    webhook_url = os.environ.get('WECHAT_WEBHOOK', '')
+    if not webhook_url:
+        print("未配置 WECHAT_WEBHOOK，跳过企业微信通知")
+        return
+    content = f"## {title}\n{message}"
+    data = {"msgtype": "markdown", "markdown": {"content": content}}
+    try:
+        resp = requests.post(webhook_url, json=data, timeout=10)
+        result = resp.json()
+        if result.get("errcode") == 0:
+            print("✅ 企业微信通知发送成功")
+        else:
+            print(f"❌ 企业微信通知发送失败: {result}")
+    except Exception as e:
+        print(f"❌ 企业微信通知发送异常: {e}")
+
+
 def send(title, message):
     print(f"{title}: {message}")
+    send_wechat_work(title, message)
 
 # 获取环境变量 
 def get_env(): 
@@ -147,8 +166,7 @@ class Quark:
                 else:
                     log += f"❌ 签到异常: {sign_return}\n"
         else:
-            # log += f"❌ 签到异常: 获取成长信息失败\n"
-            raise Exception("❌ 签到异常: 获取成长信息失败")  # 适用于单账号情形，当 cookie 值失效后直接报错，方便通过 github action 的操作系统来进行提醒 如果你使用的是多账号签到的话，不要跟进此更新
+            log += f"❌ 签到异常: 获取成长信息失败，Cookie 可能已过期，请重新抓包更新！\n"
 
         return log
 
@@ -164,29 +182,32 @@ def main():
 
     print("✅ 检测到共", len(cookie_quark), "个夸克账号\n")
 
+    has_error = False
     i = 0
     while i < len(cookie_quark):
-        # 获取user_data参数
-        user_data = {}  # 用户信息
+        user_data = {}
         for a in cookie_quark[i].replace(" ", "").split(';'):
             if not a == '':
                 user_data.update({a[0:a.index('=')]: a[a.index('=') + 1:]})
-        # print(user_data)
-        # 开始任务
         log = f"🙍🏻‍♂️ 第{i + 1}个账号"
         msg += log
-        # 登录
-        log = Quark(user_data).do_sign()
+        try:
+            log = Quark(user_data).do_sign()
+            if "❌" in log:
+                has_error = True
+        except Exception as err:
+            log = f"❌ 签到异常: {err}\n"
+            has_error = True
         msg += log + "\n"
-
         i += 1
 
-    # print(msg)
+    title = "夸克自动签到"
+    if has_error:
+        title += " ⚠️有异常"
+    send(title, msg)
 
-    try:
-        send('夸克自动签到', msg)
-    except Exception as err:
-        print('%s\n❌ 错误，请查看运行日志！' % err)
+    if has_error:
+        sys.exit(1)
 
     return msg[:-1]
 
